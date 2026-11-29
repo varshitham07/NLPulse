@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { LuBell, LuBookOpen, LuCalendarDays, LuHouse, LuLanguages, LuMic, LuSiren, LuStethoscope, LuUserRound, LuUsers } from "react-icons/lu";
 import { api, go, LANGUAGES, store, useLoad, when, type User } from "./lib";
 import { App, Empty, Sheet, useApp, useT } from "./ui";
+import { speak, useListen } from "./speech";
 import { Auth, Account } from "./pages/Account";
 import { Home } from "./pages/Home";
 import { Emergency } from "./pages/Emergency";
@@ -103,11 +104,52 @@ function Shell() {
   );
 }
 
+function VoiceModeChoice({ onChoose }: { onChoose: (mode: "voice" | "manual") => void }) {
+  const voice = useListen();
+  const [heard, setHeard] = useState("");
+  const [started, setStarted] = useState(false);
+  const chooseVoice = () => {
+    localStorage.setItem("nlpulse_input_mode", "voice");
+    onChoose("voice");
+  };
+  const startVoice = () => {
+    setStarted(true);
+    voice.start(store.get("lang") || "en", (text) => {
+      setHeard(text);
+      const low = text.toLowerCase();
+      if (/voice|speak|talk|bol|ಮಾತನಾಡ|మాట్లాడ|பேச/.test(low)) chooseVoice();
+      else if (/manual|button|type|click|ಬಟನ್|టైప్|டைப்/.test(low)) onChoose("manual");
+    });
+  };
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!started) speak("Welcome to NLPulse. Would you like to continue with voice or buttons? Say voice or manual.", store.get("lang") || "en");
+      startVoice();
+    }, 350);
+    return () => clearTimeout(timer);
+  }, []);
+  return <div className="fixed inset-0 z-[100] grid place-items-center bg-ink/70 p-4 backdrop-blur-sm">
+    <section className="w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl space-y-4 animate-[fadeIn_.25s_ease-out]" role="dialog" aria-modal="true" aria-labelledby="voice-choice-title">
+      <div className="text-center"><div className="mx-auto grid place-items-center w-20 h-20 rounded-full bg-marigold-soft text-marigold"><LuMic size={34}/></div>
+        <h1 id="voice-choice-title" className="!text-2xl mt-3">How would you like to use NLPulse?</h1>
+        <p className="text-muted mt-1">You can change this later. Voice mode keeps the main patient journey hands-free.</p></div>
+      <div className="grid grid-cols-1 gap-3">
+        <button className="btn w-full !min-h-14" onClick={startVoice}><LuMic/>{voice.listening ? "Listening… say voice or manual" : "Continue with voice"}</button>
+        <button className="btn btn-quiet w-full !min-h-14" onClick={() => { localStorage.setItem("nlpulse_input_mode", "manual"); onChoose("manual"); }}>Use buttons manually</button>
+      </div>
+      {voice.listening && <p className="text-center text-teal font-semibold" aria-live="polite">{voice.interim || "Listening…"}</p>}
+      {heard && !voice.listening && <p className="text-center text-muted">Heard: “{heard}”</p>}
+      {voice.error && <p className="text-sm text-muted">{voice.error} You can use the buttons instead.</p>}
+    </section>
+  </div>;
+}
+
 function Root() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(!store.get("token"));
   const [lang, setLangState] = useState(store.get("lang") || "en");
   const [voice, setVoice] = useState(false);
+  const [inputMode, setInputMode] = useState<string | null>(() => localStorage.getItem("nlpulse_input_mode"));
   const [llm, setLlm] = useState("");
   const setLang = (l: string) => { setLangState(l); store.set("lang", l); document.documentElement.lang = l; };
   const setSession = (u: User | null, token?: string) => {
@@ -127,8 +169,9 @@ function Root() {
     return () => { window.removeEventListener("signed-out", out); window.removeEventListener("online", restore); };
   }, []);
   if (!ready) return <p className="p-6">Opening NLPulse. For a medical emergency call <a className="underline" href="tel:108">108</a>.</p>;
+  const chooseMode = (mode: "voice" | "manual") => { setInputMode(mode); localStorage.setItem("nlpulse_input_mode", mode); };
   return <App.Provider value={{ user, lang, setLang, setSession, openVoice: () => setVoice(true), llm }}>
-    <Shell />{voice && <VoiceAssistant onClose={() => setVoice(false)} />}
+    <Shell />{inputMode === null && <VoiceModeChoice onChoose={chooseMode} />}{voice && <VoiceAssistant onClose={() => setVoice(false)} />}
   </App.Provider>;
 }
 
