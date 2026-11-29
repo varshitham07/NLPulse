@@ -17,6 +17,9 @@ class Booking(BaseModel):
     starts_at: str
     mode: str = Field(pattern="^(in_person|video)$")
     symptoms: str = Field(default="", max_length=2000)
+    intake_language: str = Field(default="en", max_length=10)
+    symptoms_english: str = Field(default="", max_length=2000)
+    intake_confirmed: bool = False
     consent: bool
 
 class Payment(BaseModel):
@@ -70,11 +73,11 @@ def book(body: Booking, user=Depends(security.patient)):
                       (user["id"], starts)).fetchone():
             raise HTTPException(409, "You already have an appointment at this time.")
         row = db.execute(
-            "INSERT INTO appointments (patient_id,doctor_id,starts_at,mode,status,symptoms_enc,hold_expires_at) "
-            "VALUES (%s,%s,%s,%s,'pending_payment',%s, now() + make_interval(mins => %s)) "
+            "INSERT INTO appointments (patient_id,doctor_id,starts_at,mode,status,symptoms_enc,intake_language,symptoms_english_enc,intake_confirmed,hold_expires_at) "
+            "VALUES (%s,%s,%s,%s,'pending_payment',%s,%s,%s,%s, now() + make_interval(mins => %s)) "
             "ON CONFLICT DO NOTHING RETURNING id, hold_expires_at",
-            (user["id"], body.doctor_id, starts, body.mode, security.encrypt(body.symptoms),
-             config.HOLD_MINUTES)).fetchone()
+            (user["id"], body.doctor_id, starts, body.mode, security.encrypt(body.symptoms), body.intake_language,
+             security.encrypt(body.symptoms_english), body.intake_confirmed, config.HOLD_MINUTES)).fetchone()
         if not row:
             raise HTTPException(409, "That time was just taken. Pick another time.")
     return row
@@ -146,6 +149,7 @@ def appointments(user=Depends(security.current_user)):
           WHERE {column}=%s ORDER BY a.starts_at DESC""", (user["id"],)).fetchall()
     for row in rows:
         row["symptoms"] = security.decrypt(row.pop("symptoms_enc"))
+        row["symptoms_english"] = security.decrypt(row.pop("symptoms_english_enc"))
         allergies = security.decrypt(row.pop("allergies_enc"))
         if user["role"] == "doctor":
             row["allergies"] = allergies
