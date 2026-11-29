@@ -59,7 +59,7 @@ export function Schedule() {
             {(a.mode === "video" || a.video_suggested) ? <a className="btn btn-quiet btn-sm" href={`#/call/${a.id}`}><LuVideo />Join call</a> : <button className="btn btn-quiet btn-sm" onClick={() => { setVideo(a); setNote(""); }}><LuVideo />Suggest video</button>}
             <button className="btn btn-quiet btn-sm" onClick={() => setShare(a)}><LuShare2 />Share resource</button>
           </div>}
-          {a.status === "confirmed" && !a.report_status && <button className="text-alert underline min-h-10" onClick={() => confirm("Cancel and refund this appointment?") && api(`/appointments/${a.id}/cancel`, { method: "POST" }).then(reload).catch((e) => setProblem(e.message))}>Cancel appointment</button>}
+          {a.status === "confirmed" && !a.report_status && <button className="text-alert underline min-h-10" onClick={() => { const reason = window.prompt("Reason for cancelling this appointment (required):"); if (reason && reason.trim().length >= 5) api(`/appointments/${a.id}/cancel`, { method: "POST", body: { reason: reason.trim() } }).then(reload).catch((e) => setProblem(e.message)); else if (reason !== null) setProblem("Please enter a valid cancellation reason (at least 5 characters)."); }}>Cancel appointment</button>}
         </li>)}</ul>}
       {problem && <Note tone="bad">{problem}</Note>}
       <Corrections />
