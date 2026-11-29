@@ -61,6 +61,7 @@ export function Doctors() {
 
 export function DoctorProfile({ id }: { id: number }) {
   const t = useT();
+  const { lang } = useApp();
   const { data: d, error, reload } = useLoad<Doctor>(`/doctors/${id}`);
   const [offset, setOffset] = useState(1);
   const day = istDate(offset);
