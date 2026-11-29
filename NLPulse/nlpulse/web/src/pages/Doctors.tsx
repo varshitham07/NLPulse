@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { LuBadgeCheck, LuHeart, LuHeartPulse, LuStar } from "react-icons/lu";
 import { api, clock, go, handoff, istDate, LANGUAGES, SPECIALTIES, useLoad, type Doctor } from "../lib";
-import { Empty, Field, Loading, Note, PaySheet, Sheet, useT } from "../ui";
+import { Dictate, Empty, Field, Loading, Note, PaySheet, Sheet, SpeakButton, useT } from "../ui";
 
 const Rating = ({ d }: { d: Doctor }) => <span className="inline-flex items-center gap-1"><LuStar className="fill-marigold text-marigold" />{d.rating ? <>{d.rating} <span className="text-muted">({d.rating_count})</span></> : <span className="text-muted">New</span>}</span>;
 export const Initials = ({ name }: { name: string }) => <span aria-hidden className="grid place-items-center w-14 h-14 shrink-0 rounded-2xl bg-teal-soft text-teal text-xl font-bold">{name.replace(/^Dr\.?\s*/, "").split(" ").map((w) => w[0]).slice(0, 2).join("")}</span>;
@@ -68,6 +68,8 @@ export function DoctorProfile({ id }: { id: number }) {
   const [slot, setSlot] = useState("");
   const [mode, setMode] = useState("in_person");
   const [symptoms, setSymptoms] = useState(handoff.summary || "");
+  const [englishSymptoms, setEnglishSymptoms] = useState("");
+  const [intakeConfirmed, setIntakeConfirmed] = useState(false);
   const [consent, setConsent] = useState(false);
   const [held, setHeld] = useState<number | null>(null);
   const [problem, setProblem] = useState("");
@@ -76,7 +78,7 @@ export function DoctorProfile({ id }: { id: number }) {
 
   const book = async () => {
     setBusy(true); setProblem("");
-    try { const a = await api("/appointments", { body: { doctor_id: id, starts_at: slot, mode, symptoms, consent } }); handoff.summary = undefined; setHeld(a.id); }
+    try { const a = await api("/appointments", { body: { doctor_id: id, starts_at: slot, mode, symptoms, intake_language: lang, symptoms_english: englishSymptoms, intake_confirmed: intakeConfirmed, consent } }); handoff.summary = undefined; setHeld(a.id); }
     catch (e: any) { setProblem(e.message); free.reload(); setSlot(""); }
     setBusy(false);
   };
@@ -96,7 +98,7 @@ export function DoctorProfile({ id }: { id: number }) {
           {!free.data ? <Loading error={free.error} retry={free.reload} /> : !free.data.slots.length ? <Note tone="warn">{free.data.reason} Try another date, or <a className="underline" href="#/doctors">another doctor</a>.</Note> :
             <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-48 overflow-y-auto">{free.data.slots.map((s) => <button key={s} className="chip justify-center" aria-pressed={slot === s} onClick={() => setSlot(s)}>{clock(s)}</button>)}</div>}
           <div className="flex gap-2">{[["in_person", "In person"], ["video", "Video call"]].map(([v, l]) => <button key={v} className="chip" aria-pressed={mode === v} onClick={() => setMode(v)}>{l}</button>)}</div>
-          <Field label="What is troubling you?" hint="Your doctor reads this before the visit."><textarea className="field" rows={4} maxLength={2000} value={symptoms} onChange={(e) => setSymptoms(e.target.value)} /></Field>
+          <Field label="What is troubling you?" hint="Speak or type your symptoms. NLPulse will create a bilingual intake summary for the doctor."><textarea className="field" rows={4} maxLength={2000} value={symptoms} onChange={(e) => { setSymptoms(e.target.value); setIntakeConfirmed(false); }} /></Field><div className="flex gap-2"><Dictate lang={lang} onText={async (spoken) => { setSymptoms(spoken); setIntakeConfirmed(false); try { const r = await api("/assistant/intake-report", { body: { text: spoken, language: lang } }); setEnglishSymptoms(r.english); setIntakeConfirmed(false); } catch {} }} label="Speak symptoms" />{symptoms && <button className="btn btn-quiet btn-sm" type="button" onClick={async () => { try { const r = await api("/assistant/intake-report", { body: { text: symptoms, language: lang } }); setEnglishSymptoms(r.english); setIntakeConfirmed(true); } catch {} }}>Create bilingual report</button>}</div>{(englishSymptoms || intakeConfirmed) && <div className="rounded-xl bg-mist p-3 space-y-2"><p className="text-sm font-semibold">Intake summary</p><p className="text-sm"><span className="text-muted">{LANGUAGES[lang]}:</span> {symptoms}</p><p className="text-sm"><span className="text-muted">English:</span> {englishSymptoms}</p><SpeakButton text={`${symptoms}. ${englishSymptoms}`} lang={lang} /></div>}
           <label className="flex gap-3"><input type="checkbox" className="w-5 h-5 mt-1 shrink-0 accent-teal" checked={consent} onChange={(e) => setConsent(e.target.checked)} />I agree to share these details, my age and my allergies with this doctor for this consultation.</label>
           {problem && <Note tone="bad">{problem}</Note>}
           <button className="btn w-full" disabled={!slot || !consent || busy} onClick={book}>{busy ? "Holding your time…" : `Continue to pay ₹${d.fee}`}</button>
