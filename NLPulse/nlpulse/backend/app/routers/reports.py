@@ -45,15 +45,18 @@ def load(db, appointment_id: int):
 
 def doctor_view(db, appt: dict) -> dict:
     report = load(db, appt["id"])
-    person = db.execute("SELECT name, birth_year, allergies_enc FROM users WHERE id=%s", (appt["patient_id"],)).fetchone()
+    person = db.execute("SELECT name, birth_year, gender, allergies_enc, disabilities_enc, ongoing_conditions_enc, medical_history_enc FROM users WHERE id=%s", (appt["patient_id"],)).fetchone()
     content = json.loads(security.decrypt(report["content_enc"])) if report else Content().model_dump()
     allergies = security.decrypt(person["allergies_enc"])
+    disabilities = security.decrypt(person["disabilities_enc"])
+    ongoing_conditions = security.decrypt(person["ongoing_conditions_enc"])
+    medical_history = security.decrypt(person["medical_history_enc"])
     age = datetime.now(config.IST).year - person["birth_year"] if person["birth_year"] else None
     return {
         "appointment_id": appt["id"], "status": report["status"] if report else "new", "content": content,
         "content_hash": digest(content), "read_back_done": bool(report) and report["readback_hash"] == digest(content),
         "safety": safety.check_prescription(content["medicines"], allergies, age),
-        "patient": {"name": person["name"], "age": age, "allergies": allergies},
+        "patient": {"name": person["name"], "age": age, "gender": person["gender"], "allergies": allergies, "disabilities": disabilities, "ongoing_conditions": ongoing_conditions, "medical_history": medical_history},
         "symptoms": security.decrypt(appt["symptoms_enc"]),
     }
 
