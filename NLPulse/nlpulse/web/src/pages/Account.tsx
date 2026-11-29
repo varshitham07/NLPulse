@@ -19,7 +19,7 @@ export function Auth() {
   const t = useT();
   const [mode, setMode] = useState<"in" | "up">("in");
   const [role, setRole] = useState("patient");
-  const [f, setF] = useState({ name: "", email: "", password: "", birth_year: "", specialty: "General Medicine", registration_no: "", accept_terms: false });
+  const [f, setF] = useState({ name: "", email: "", password: "", birth_year: "", gender: "", disabilities: "", ongoing_conditions: "", medical_history: "", specialty: "General Medicine", registration_no: "", accept_terms: false });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [terms, setTerms] = useState(false);
@@ -29,7 +29,7 @@ export function Auth() {
     catch (e: any) { setError(e.message); }
     setBusy(false);
   };
-  const input = (k: "name" | "email" | "password" | "birth_year" | "registration_no", label: string, props: any = {}) =>
+  const input = (k: "name" | "email" | "password" | "birth_year" | "gender" | "disabilities" | "ongoing_conditions" | "medical_history" | "registration_no", label: string, props: any = {}) =>
     <Field label={label}><input className="field" required value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} {...props} /></Field>;
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-8 md:pt-6 items-start">
@@ -51,7 +51,7 @@ export function Auth() {
             {input("name", "Full name", { autoComplete: "name", minLength: 2 })}</>}
           {input("email", "Email", { type: "email", autoComplete: "email" })}
           {input("password", "Password", { type: "password", minLength: mode === "up" ? 8 : 1, autoComplete: mode === "up" ? "new-password" : "current-password" })}
-          {mode === "up" && role === "patient" && input("birth_year", "Year of birth", { inputMode: "numeric", pattern: "(19|20)\\d{2}" })}
+          {mode === "up" && role === "patient" && input("birth_year", "Year of birth", { inputMode: "numeric", pattern: "(19|20)\\d{2}" })}\n            {mode === "up" && role === "patient" && <><Field label="Gender"><select className="field" value={f.gender} onChange={(e) => setF({ ...f, gender: e.target.value })}><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></Field>{input("disabilities", "Disabilities or accessibility needs", { placeholder: "Optional" })}{input("ongoing_conditions", "Current / ongoing health conditions", { placeholder: "e.g. asthma, diabetes" })}{input("medical_history", "Relevant medical history", { placeholder: "Previous major illnesses, surgeries, etc." })}</>}
           {mode === "up" && role === "doctor" && <><Field label="Specialty"><select className="field" value={f.specialty} onChange={(e) => setF({ ...f, specialty: e.target.value })}>{SPECIALTIES.map((s) => <option key={s}>{s}</option>)}</select></Field>{input("registration_no", "Medical registration number")}</>}
           {mode === "up" && <label className="flex gap-3"><input type="checkbox" required className="w-5 h-5 mt-1 accent-teal" checked={f.accept_terms} onChange={(e) => setF({ ...f, accept_terms: e.target.checked })} /><span>I accept the <button type="button" className="underline" onClick={() => setTerms(true)}>terms and privacy notice</button> and consent to my health data being processed.</span></label>}
           {error && <Note tone="bad">{error}</Note>}
@@ -78,7 +78,7 @@ export function Account() {
         <Field label="Phone"><input className="field" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></Field>
         <Field label="Preferred language"><select className="field" value={f.language} onChange={(e) => setF({ ...f, language: e.target.value })}>{Object.entries(LANGUAGES).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select></Field>
         {user!.role === "patient" && <><Field label="Year of birth"><input className="field" inputMode="numeric" value={f.birth_year} onChange={(e) => setF({ ...f, birth_year: e.target.value })} /></Field>
-          <Field label="Medicine allergies" hint="Doctors see this, and it is checked against prescriptions."><input className="field" value={f.allergies} onChange={(e) => setF({ ...f, allergies: e.target.value })} /></Field></>}
+          <Field label="Medicine allergies" hint="Doctors see this, and it is checked against prescriptions."><input className="field" value={f.allergies} onChange={(e) => setF({ ...f, allergies: e.target.value })} /></Field><Field label="Gender"><select className="field" value={f.gender || ""} onChange={(e) => setF({ ...f, gender: e.target.value })}><option value="">Prefer not to say</option><option>Female</option><option>Male</option><option>Other</option></select></Field><Field label="Disabilities / accessibility needs"><input className="field" value={f.disabilities || ""} onChange={(e) => setF({ ...f, disabilities: e.target.value })} /></Field><Field label="Current / ongoing conditions"><textarea className="field" rows={2} value={f.ongoing_conditions || ""} onChange={(e) => setF({ ...f, ongoing_conditions: e.target.value })} /></Field><Field label="Relevant medical history"><textarea className="field" rows={2} value={f.medical_history || ""} onChange={(e) => setF({ ...f, medical_history: e.target.value })} /></Field></>}
         <button className="btn w-full">Save changes</button>{message && <p role="status">{message}</p>}
       </form>
       {user!.role === "patient" && <a className="btn btn-quiet w-full" href="#/translate">{t("Translate with your doctor")}</a>}
