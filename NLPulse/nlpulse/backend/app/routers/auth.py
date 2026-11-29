@@ -15,6 +15,10 @@ class Register(BaseModel):
     phone: str = Field(default="", max_length=20)
     language: str = "en"
     birth_year: int | None = Field(default=None, ge=1900, le=2026)
+    gender: str = Field(default="", max_length=30)
+    disabilities: str = Field(default="", max_length=500)
+    ongoing_conditions: str = Field(default="", max_length=1000)
+    medical_history: str = Field(default="", max_length=3000)
     specialty: str = Field(default="General Medicine", max_length=60)
     registration_no: str = Field(default="", max_length=40)
     accept_terms: bool
@@ -28,11 +32,18 @@ class ProfileUpdate(BaseModel):
     phone: str = Field(default="", max_length=20)
     language: str = "en"
     birth_year: int | None = Field(default=None, ge=1900, le=2026)
+    gender: str = Field(default="", max_length=30)
+    disabilities: str = Field(default="", max_length=500)
+    ongoing_conditions: str = Field(default="", max_length=1000)
+    medical_history: str = Field(default="", max_length=3000)
     allergies: str = Field(default="", max_length=300)
 
 def public_user(user: dict) -> dict:
-    data = {k: user[k] for k in ("id", "role", "name", "email", "phone", "language", "birth_year")}
+    data = {k: user[k] for k in ("id", "role", "name", "email", "phone", "language", "birth_year", "gender")}
     data["allergies"] = security.decrypt(user["allergies_enc"])
+    data["disabilities"] = security.decrypt(user["disabilities_enc"])
+    data["ongoing_conditions"] = security.decrypt(user["ongoing_conditions_enc"])
+    data["medical_history"] = security.decrypt(user["medical_history_enc"])
     return data
 
 def session_for(user: dict) -> dict:
@@ -50,10 +61,10 @@ def register(body: Register, request: Request):
         if db.execute("SELECT 1 FROM users WHERE email=%s", (email,)).fetchone():
             raise HTTPException(409, "An account with this email already exists. Sign in instead.")
         user = db.execute(
-            "INSERT INTO users (role,name,email,password_hash,phone,language,birth_year,terms_version) "
-            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *",
+            "INSERT INTO users (role,name,email,password_hash,phone,language,birth_year,gender,disabilities_enc,ongoing_conditions_enc,medical_history_enc,terms_version) "
+            "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING *",
             (body.role, body.name.strip(), email, security.hash_password(body.password), body.phone,
-             body.language, body.birth_year, config.TERMS_VERSION)).fetchone()
+             body.language, body.birth_year, body.gender.strip(), security.encrypt(body.disabilities.strip()), security.encrypt(body.ongoing_conditions.strip()), security.encrypt(body.medical_history.strip()), config.TERMS_VERSION)).fetchone()
         if body.role == "doctor":
             db.execute("INSERT INTO doctors (user_id, specialty, registration_no) VALUES (%s,%s,%s)",
                        (user["id"], body.specialty, body.registration_no.strip()))
@@ -88,7 +99,7 @@ def me(user=Depends(security.current_user)):
 def update_me(body: ProfileUpdate, user=Depends(security.current_user)):
     with tx() as db:
         row = db.execute(
-            "UPDATE users SET name=%s, phone=%s, language=%s, birth_year=%s, allergies_enc=%s WHERE id=%s RETURNING *",
-            (body.name.strip(), body.phone, body.language, body.birth_year,
-             security.encrypt(body.allergies.strip()), user["id"])).fetchone()
+            "UPDATE users SET name=%s, phone=%s, language=%s, birth_year=%s, gender=%s, allergies_enc=%s, disabilities_enc=%s, ongoing_conditions_enc=%s, medical_history_enc=%s WHERE id=%s RETURNING *",
+            (body.name.strip(), body.phone, body.language, body.birth_year, body.gender.strip(),
+             security.encrypt(body.allergies.strip()), security.encrypt(body.disabilities.strip()), security.encrypt(body.ongoing_conditions.strip()), security.encrypt(body.medical_history.strip()), user["id"])).fetchone()
     return public_user(row)
