@@ -137,6 +137,27 @@ def clear_history(user=Depends(security.patient)):
         db.execute("DELETE FROM chat_messages WHERE user_id=%s", (user["id"],))
     return {"cleared": True}
 
+@router.post("/intake-report")
+def intake_report(body: Text, user=Depends(security.patient)):
+    """Create a bilingual, non-diagnostic intake summary from the patient's own words.
+    The English side is deliberately conservative: known symptom terms are mapped offline;
+    unknown text is preserved for doctor review rather than invented.
+    """
+    text = body.text.strip()
+    if not text:
+        raise HTTPException(400, "Please describe what is troubling you.")
+    low = text.lower()
+    mapping = {
+        "fever": "fever", "headache": "headache", "cough": "cough", "cold": "cold symptoms",
+        "rash": "skin rash", "itch": "itching", "stomach": "stomach discomfort", "vomit": "vomiting",
+        "diarr": "diarrhoea", "chest": "chest discomfort", "breath": "breathing difficulty",
+        "dizz": "dizziness", "pain": "pain", "sore throat": "sore throat", "back": "back pain",
+        "joint": "joint pain", "sugar": "diabetes-related concern", "pressure": "blood-pressure concern"
+    }
+    terms = [label for key, label in mapping.items() if key in low]
+    english = "Patient reports: " + (", ".join(dict.fromkeys(terms)) if terms else "a complaint described in the patient's own words; doctor review required.")
+    return {"language": body.language, "original": text, "english": english, "confirmed": False}
+
 @router.post("/triage")
 def triage(body: Text):
     """Suggest a specialty and clarifying questions. This routes people to a doctor; it does not diagnose."""
