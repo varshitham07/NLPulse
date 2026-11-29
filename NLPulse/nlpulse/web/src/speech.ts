@@ -16,11 +16,24 @@ const PROBLEMS: Record<string, string> = {
 
 export function stopSpeaking() { if (canSpeak) speechSynthesis.cancel(); }
 
+export function preferredIndianVoice(lang: string) {
+  if (!canSpeak) return null;
+  const voices = speechSynthesis.getVoices();
+  return voices.find((v) => v.lang.replace("_", "-").toLowerCase() === locale(lang).toLowerCase())
+    || voices.find((v) => /(^|[-_])IN$/i.test(v.lang) && v.lang.toLowerCase().startsWith(lang.toLowerCase()))
+    || voices.find((v) => /India|Indian|Sundar|Veena|Heera|Ravi/i.test(v.name));
+}
+
 /** Reads text aloud sentence by sentence (long single utterances get cut off in some browsers). */
 export function speak(text: string, lang: string, done?: (completed: boolean, problem?: string) => void): boolean {
   if (!canSpeak || !text.trim()) return false;
   const voices = speechSynthesis.getVoices();
-  const voice = voices.find((v) => v.lang.replace("_", "-") === locale(lang)) || voices.find((v) => v.lang.startsWith(lang));
+  // Prefer Indian voices and South-Indian language voices when the browser exposes them.
+  const indian = voices.filter((v) => /(^|[-_])IN$/i.test(v.lang) || /India|Indian|Sundar|Veena|Heera|Ravi/i.test(v.name));
+  const pool = indian.length ? indian : voices;
+  const voice = pool.find((v) => v.lang.replace("_", "-").toLowerCase() === locale(lang).toLowerCase())
+    || pool.find((v) => v.lang.toLowerCase().startsWith(lang.toLowerCase()))
+    || pool.find((v) => lang === "en" && /India|Indian|Sundar|Ravi/i.test(v.name));
   if (voices.length && !voice && lang !== "en") return false;
   speechSynthesis.cancel();
   const parts = text.match(/[^.!?।\n]+[.!?।]?/g)?.map((p) => p.trim()).filter(Boolean) || [text];
