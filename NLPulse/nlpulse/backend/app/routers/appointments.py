@@ -26,6 +26,9 @@ class Payment(BaseModel):
     account: str = Field(min_length=3, max_length=60)  # sandbox test card number or UPI ID; never stored
     idempotency_key: str = Field(min_length=8, max_length=64)
 
+class Cancellation(BaseModel):
+    reason: str = Field(min_length=5, max_length=300)
+
 class VideoSuggestion(BaseModel):
     note: str = Field(default="", max_length=300)
 
@@ -156,20 +159,26 @@ def appointments(user=Depends(security.current_user)):
     return rows
 
 @router.post("/appointments/{appointment_id}/cancel")
-def cancel(appointment_id: int, user=Depends(security.current_user)):
+def cancel(appointment_id: int, body: Cancellation | None = None, user=Depends(security.current_user)):
     with tx() as db:
         appt = own_appointment(db, appointment_id, user)
         if appt["status"] not in ("pending_payment", "confirmed"):
             raise HTTPException(409, "This appointment can no longer be cancelled.")
         if user["role"] == "patient" and appt["status"] == "confirmed" and appt["starts_at"] < datetime.now(config.IST):
             raise HTTPException(409, "The visit time has passed. Contact the doctor.")
+        if user["role"] == "doctor":
+            remaining = appt["starts_at"] - datetime.now(config.IST)
+            if remaining.total_seconds() < 0 or remaining.total_seconds() > 12 * 3600:
+                raise HTTPException(409, "Doctors can cancel an appointment only within 12 hours before its scheduled time.")
+            if not body or not body.reason.strip():
+                raise HTTPException(400, "A valid cancellation reason is required.")
         if db.execute("SELECT 1 FROM reports WHERE appointment_id=%s", (appointment_id,)).fetchone():
             raise HTTPException(409, "A report has been started for this visit.")
         db.execute("UPDATE appointments SET status='cancelled' WHERE id=%s", (appointment_id,))
         refunded = db.execute("UPDATE payments SET status='refunded' WHERE appointment_id=%s AND status='success' RETURNING amount",
                               (appointment_id,)).fetchone()
         other = appt["doctor_id"] if user["role"] == "patient" else appt["patient_id"]
-        notify(db, other, "Appointment cancelled", f"{user['name']} cancelled the visit.", "/")
+        notify(db, other, "Appointment cancelled", f"{user['name']} cancelled the visit." + (f" Reason: {body.reason.strip()}" if body else ""), "/")
         if refunded:
             notify(db, appt["patient_id"], "Refund started", f"₹{refunded['amount']} (sandbox) will be returned.", "/visits")
     return {"cancelled": True, "refunded": bool(refunded)}
