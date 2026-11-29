@@ -20,17 +20,17 @@ No `.env` file or secret key is needed. `docker compose down -v` erases all data
 
 1. **Demo patient** → *Speak* → type or say "itchy rash on my arm since 3 days" → answer the questions →
    confirm the summary → book → pay with *Use test success*.
-2. **Visits → History** → *Unlock report* → pay → read, listen, print.
-3. **Emergency help** → allow location.
-4. Sign out → **Demo doctor** → *Write report* → add **Amoxicillin** (the patient is allergic to penicillin,
+2. **Book a visit** → choose voice or typing for symptoms → confirm the bilingual intake summary aloud → pay.\n3. **Visits → History** → *Unlock report* → pay → read, listen, print.
+4. **Account / Patient Details** → store age, gender, allergies, accessibility needs, ongoing conditions and relevant history. Doctors see these details in the report.\n5. **Emergency help** → allow location.
+6. Sign out → **Demo doctor** → *Write report* → add **Amoxicillin** (the patient is allergic to penicillin,
    so it is blocked) → change to Paracetamol → save → review → listen → verify "Ravi Kumar", 1988 → finalise.
-5. Video call: open the demo patient in one browser and the demo doctor in a private window, then *Join call* on both.
+7. Video call: open the demo patient in one browser and the demo doctor in a private window, then *Join call* on both.
 
 ## What works without any key
 
 | Feature | Without a key | With `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` |
 |---|---|---|
-| Voice input and read-aloud | Browser speech engine | Same |
+| Voice-first startup, input and read-aloud | Browser speech engine; prefers Indian/South-Indian voices when installed | Same |
 | Health guidance | Built-in library (9 topics, English answers) | Open questions in the chosen language |
 | Translation | 15 consultation sentences in en, hi, kn, te, ta, plus saved corrections | Free-form text in all 9 languages |
 | Intent, emergency detection, symptom routing, prescription checks | Rules | Same (AI never overrides them) |
